@@ -43,6 +43,10 @@ Route::get('/candidates', [HomeController::class, 'candidates'])
 Route::get('/campaigns', [HomeController::class, 'campaigns'])
     ->name('campaigns');
 
+// Landing page for the campaign ads; submits to the same API as /apply.
+Route::get('/campaign/booking', [HomeController::class, 'campaignBooking'])
+    ->name('campaign-booking');
+
 Route::get('/apply/{position?}', [HomeController::class, 'apply'])
     ->name('apply');
 

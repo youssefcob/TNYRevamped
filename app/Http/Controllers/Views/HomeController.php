@@ -117,6 +117,19 @@ class HomeController extends Controller
         return Inertia::render('JobSeekers/Apply', $data);
     }
 
+    /**
+     * The campaign ads' landing page. Its professions are the same available
+     * positions as /apply, and it submits to the same POST /api/application.
+     */
+    public function campaignBooking()
+    {
+        return Inertia::render('Campaigns/Booking', [
+            'positions' => Position::where('available', true)
+                ->orderBy('created_at', 'desc')
+                ->get(['id', 'title', 'description']),
+        ]);
+    }
+
     public function requestService($service = null)
     {
         $data = [];
