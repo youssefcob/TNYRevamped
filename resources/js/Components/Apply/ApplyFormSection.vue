@@ -6,6 +6,9 @@ import { snack, missingFieldsMessage } from '@/mixins/toast';
 import DevFillButton from '@/SharedComponents/DevFillButton.vue';
 import EditableText from '@/Components/Admin/EditableText.vue';
 import EditableImage from '@/Components/Admin/EditableImage.vue';
+import {
+  APPLYING_FROM, OUTSIDE_US_MESSAGE, UNSUPPORTED_VISA_MESSAGE, UNSUPPORTED_VISA_TYPES, VISA_TYPES,
+} from '@/config/applicationOptions';
 
 interface Job { id: number; title: string; }
 
@@ -23,6 +26,8 @@ const licenseOptions = ['Licensed', 'In Process', 'Student / Intern'];
 const experienceOptions = ['0–1 years', '1–3 years', '3–5 years', '5+ years'];
 const settingOptions = ['Outpatient', 'SNF / Subacute', 'Home Health', 'School-Based', 'Hospital', 'Other'];
 const employmentOptions = ['Full-Time', 'Part-Time', 'Per Diem', 'Contract'];
+const applyingFromOptions = [APPLYING_FROM.inside, APPLYING_FROM.outside];
+const visaOptions = VISA_TYPES;
 
 const form = reactive({
   first_name: '',
@@ -37,6 +42,8 @@ const form = reactive({
   preferred_setting: '',
   employment_type: '',
   start_date: '',
+  applying_from: '',
+  visa_type: '',
   message: '',
   resume: null as File | null,
 });
@@ -96,6 +103,8 @@ function fillTestData() {
     preferred_setting: settingOptions[0],
     employment_type: employmentOptions[0],
     start_date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    applying_from: APPLYING_FROM.inside,
+    visa_type: VISA_TYPES[0],
     message: 'Available to start as soon as needed.',
     resume: new File(['%PDF-1.4\n%test resume content'], 'test-resume.pdf', { type: 'application/pdf' }),
   });
@@ -108,12 +117,26 @@ const requiredFieldLabels: Record<string, string> = {
   email: 'Email Address',
   phone: 'Phone Number',
   profession: 'Profession',
+  applying_from: 'Applying From',
 };
+
+const isOutsideUs = computed(() => form.applying_from === APPLYING_FROM.outside);
+// A visa type we don't accept (H-1B sponsorship): nothing is sent either.
+const isUnsupportedVisa = computed(() => UNSUPPORTED_VISA_TYPES.includes(form.visa_type));
 
 async function submit() {
   const missing = Object.keys(requiredFieldLabels).filter((key) => !form[key as keyof typeof form]);
   if (missing.length) {
     snack.error(missingFieldsMessage(missing.map((key) => requiredFieldLabels[key])));
+    return;
+  }
+  // Outside the U.S.: stop here, nothing is sent.
+  if (isOutsideUs.value) {
+    snack.error(OUTSIDE_US_MESSAGE);
+    return;
+  }
+  if (isUnsupportedVisa.value) {
+    snack.error(UNSUPPORTED_VISA_MESSAGE);
     return;
   }
   if (!form.resume) {
@@ -132,7 +155,7 @@ async function submit() {
 
     const optionalFields = [
       'city', 'state', 'license_status', 'years_experience',
-      'preferred_setting', 'employment_type', 'start_date', 'message',
+      'preferred_setting', 'employment_type', 'start_date', 'visa_type', 'message',
     ] as const;
     optionalFields.forEach((key) => {
       if (form[key]) fd.append(key, form[key]);
@@ -316,7 +339,58 @@ async function submit() {
               <label class="apply-form__field-label">Desired Start Date</label>
               <input v-model="form.start_date" type="date" class="apply-form__input apply-form__input--date" />
             </div>
+
+            <!-- Row 7: Applying From / Visa Type -->
+            <div class="apply-form__field">
+              <label class="apply-form__field-label">Applying From</label>
+              <div class="apply-dropdown" :class="{ 'apply-dropdown--open': openDropdown === 'applying_from' }">
+                <button type="button" class="apply-dropdown__trigger" @click="toggleDropdown('applying_from')">
+                  <span :class="{ 'apply-dropdown__placeholder': !form.applying_from }">
+                    {{ form.applying_from || 'Inside / Outside the U.S.' }}
+                  </span>
+                  <svg class="apply-dropdown__chevron" viewBox="0 0 24 24" fill="none">
+                    <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <div v-if="openDropdown === 'applying_from'" class="apply-dropdown__menu">
+                  <button
+                    v-for="opt in applyingFromOptions"
+                    :key="opt"
+                    type="button"
+                    class="apply-dropdown__item"
+                    :class="{ 'apply-dropdown__item--active': form.applying_from === opt }"
+                    @click="selectOption('applying_from', opt)"
+                  >{{ opt }}</button>
+                </div>
+              </div>
+            </div>
+            <div class="apply-form__field">
+              <label class="apply-form__field-label">Visa Type <span class="apply-form__optional">(optional)</span></label>
+              <div class="apply-dropdown" :class="{ 'apply-dropdown--open': openDropdown === 'visa' }">
+                <button type="button" class="apply-dropdown__trigger" @click="toggleDropdown('visa')">
+                  <span :class="{ 'apply-dropdown__placeholder': !form.visa_type }">
+                    {{ form.visa_type || 'H-1B Transfer / F-1...' }}
+                  </span>
+                  <svg class="apply-dropdown__chevron" viewBox="0 0 24 24" fill="none">
+                    <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <div v-if="openDropdown === 'visa'" class="apply-dropdown__menu">
+                  <button
+                    v-for="opt in visaOptions"
+                    :key="opt"
+                    type="button"
+                    class="apply-dropdown__item"
+                    :class="{ 'apply-dropdown__item--active': form.visa_type === opt }"
+                    @click="selectOption('visa_type', opt)"
+                  >{{ opt }}</button>
+                </div>
+              </div>
+            </div>
           </div>
+
+          <p v-if="isOutsideUs" class="apply-form__notice" role="alert">{{ OUTSIDE_US_MESSAGE }}</p>
+          <p v-else-if="isUnsupportedVisa" class="apply-form__notice" role="alert">{{ UNSUPPORTED_VISA_MESSAGE }}</p>
 
           <!-- Resume Upload -->
           <div class="apply-form__resume">
@@ -344,7 +418,7 @@ async function submit() {
             <button
               class="apply-form__submit"
               :class="{ 'apply-form__submit--loading': isLoading }"
-              :disabled="isLoading"
+              :disabled="isLoading || isOutsideUs || isUnsupportedVisa"
               @click="submit"
             >
               <span v-if="isLoading">Submitting...</span>
@@ -492,6 +566,22 @@ async function submit() {
     color: $color-dark;
     padding: 0.25rem 0.625rem;
     display: block;
+  }
+
+  &__optional {
+    font-size: 0.875rem;
+    color: rgba($color-dark, 0.5);
+  }
+
+  // Shown when "Outside the U.S." is chosen; the form is not submitted.
+  &__notice {
+    margin: 1rem 0 0;
+    padding: 0.875rem 1.25rem;
+    border-radius: 1rem;
+    background: rgba($color-orange, 0.12);
+    color: $color-dark;
+    font-family: $font-body;
+    font-size: 0.95rem;
   }
 
   &__input {

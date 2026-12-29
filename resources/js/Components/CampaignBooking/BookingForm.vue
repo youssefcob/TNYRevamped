@@ -3,6 +3,9 @@ import { computed, reactive, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import Http from '@/mixins/Http';
 import type { Role } from './roles';
+import {
+    APPLYING_FROM, OUTSIDE_US_MESSAGE, UNSUPPORTED_VISA_MESSAGE, UNSUPPORTED_VISA_TYPES, VISA_TYPES,
+} from '@/config/applicationOptions';
 
 const props = defineProps<{
     roles: Role[];
@@ -25,6 +28,7 @@ const employmentOptions = ['Full-Time', 'Part-Time', 'Per Diem', 'Open to any'];
 const settingOptions = ['Outpatient', 'SNF', 'School', 'Hospital', 'Home Care'];
 const areaOptions = ['Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island', 'Long Island', 'Westchester', 'Anywhere in NYC'];
 const startOptions = ['Immediately', 'Within 2 weeks', 'Within 1 month', '1–3 months'];
+const applyingFromOptions = [APPLYING_FROM.inside, APPLYING_FROM.outside];
 
 const form = reactive({
     profession: props.selected ?? '',
@@ -33,6 +37,8 @@ const form = reactive({
     last_name: '',
     phone: '',
     email: '',
+    applying_from: '',
+    visa_type: '',
     years_experience: experienceOptions[0],
     employment_type: employmentOptions[0],
     settings: [] as string[],
@@ -53,7 +59,13 @@ const step = ref(1);
 const submitting = ref(false);
 const submitError = ref('');
 const resumeNote = ref('');
-const errors = reactive({ profession: false, license: false, first: false, phone: false, email: false, resume: false });
+const errors = reactive({ profession: false, license: false, first: false, phone: false, email: false, applyingFrom: false, resume: false });
+
+// Outside the U.S.: the form stops here and nothing is sent.
+const isOutsideUs = computed(() => form.applying_from === APPLYING_FROM.outside);
+
+// A visa type we don't accept (H-1B sponsorship): nothing is sent either.
+const isUnsupportedVisa = computed(() => UNSUPPORTED_VISA_TYPES.includes(form.visa_type));
 
 const phoneDigits = computed(() => form.phone.replace(/\D/g, '').replace(/^1/, '').slice(0, 10));
 
@@ -70,7 +82,9 @@ function validateStep1(): boolean {
     errors.first = !form.first_name.trim();
     errors.phone = phoneDigits.value.length !== 10;
     errors.email = !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim());
-    return !(errors.profession || errors.license || errors.first || errors.phone || errors.email);
+    errors.applyingFrom = !form.applying_from;
+    return !(errors.profession || errors.license || errors.first || errors.phone || errors.email || errors.applyingFrom)
+        && !isOutsideUs.value;
 }
 
 const card = ref<HTMLElement | null>(null);
@@ -107,6 +121,7 @@ async function submit() {
         step.value = 1;
         return;
     }
+    if (isUnsupportedVisa.value) return;
     if (!form.resume) {
         errors.resume = true;
         return;
@@ -133,6 +148,7 @@ async function submit() {
     fd.append('years_experience', form.years_experience);
     fd.append('employment_type', form.employment_type);
     if (form.settings.length) fd.append('preferred_setting', form.settings.join(', '));
+    if (form.visa_type) fd.append('visa_type', form.visa_type);
     fd.append('city', form.city);
     fd.append('state', 'NY');
     fd.append('message', notes.join('\n'));
@@ -211,7 +227,21 @@ async function submit() {
                     </div>
                 </div>
 
-                <button type="button" class="btn btn-primary btn-block" @click="next">Continue →</button>
+                <div class="field" :class="{ bad: errors.applyingFrom }">
+                    <label>Where are you applying from?</label>
+                    <div class="chips" role="radiogroup">
+                        <template v-for="(opt, i) in applyingFromOptions" :key="opt">
+                            <input type="radio" name="applying_from" :id="`bf-from-${i}`" :value="opt"
+                                v-model="form.applying_from" @change="errors.applyingFrom = false">
+                            <label :for="`bf-from-${i}`">{{ opt }}</label>
+                        </template>
+                    </div>
+                    <span class="msg">Please tell us where you're applying from.</span>
+                </div>
+
+                <p v-if="isOutsideUs" class="notice" role="alert">{{ OUTSIDE_US_MESSAGE }}</p>
+
+                <button type="button" class="btn btn-primary btn-block" :disabled="isOutsideUs" @click="next">Continue →</button>
             </div>
 
             <!-- STEP 2 -->
@@ -257,6 +287,15 @@ async function submit() {
                     </div>
                 </div>
 
+                <div class="field">
+                    <label for="bf-visa">Visa type <span class="opt">(optional)</span></label>
+                    <select id="bf-visa" v-model="form.visa_type">
+                        <option value="">Select visa type</option>
+                        <option v-for="o in VISA_TYPES" :key="o">{{ o }}</option>
+                    </select>
+                    <p v-if="isUnsupportedVisa" class="notice" role="alert">{{ UNSUPPORTED_VISA_MESSAGE }}</p>
+                </div>
+
                 <div class="field" :class="{ bad: errors.resume }">
                     <label>Resume</label>
                     <label class="drop" :class="{ has: form.resume }" for="bf-resume">
@@ -270,7 +309,7 @@ async function submit() {
 
                 <div class="row-btns">
                     <button type="button" class="back" @click="step = 1">← Back</button>
-                    <button type="submit" class="btn btn-primary btn-block" :disabled="submitting">
+                    <button type="submit" class="btn btn-primary btn-block" :disabled="submitting || isUnsupportedVisa">
                         {{ submitting ? 'Submitting…' : 'Submit Application' }}
                     </button>
                 </div>
@@ -328,10 +367,11 @@ async function submit() {
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 40px; padding: 15px 28px; font: 700 16px Montserrat, Poppins, sans-serif; cursor: pointer; text-decoration: none; transition: transform .15s, background .15s; }
 .btn-primary { background: var(--orange); color: var(--navy); box-shadow: 0 8px 20px rgba(255,155,55,.30); }
 .btn-primary:hover { background: #F58A1F; transform: translateY(-1px); }
-.btn-primary:disabled { opacity: .7; cursor: wait; transform: none; }
+.btn-primary:disabled { opacity: .6; cursor: not-allowed; transform: none; box-shadow: none; }
 .btn-block { width: 100%; }
 .row-btns { display: flex; gap: 10px; margin-top: 6px; }
 .back { background: none; border: 0; color: var(--muted); font-weight: 600; cursor: pointer; padding: 0 8px; white-space: nowrap; }
+.notice { margin: 4px 0 14px; padding: 12px 14px; border-radius: 14px; background: rgba(255,155,55,.12); color: var(--ink); font-size: 13.5px; }
 .err-box { margin-top: 10px; color: var(--err); font-size: 13px; text-align: center; }
 .fine { font-size: 11.5px; color: var(--muted); margin-top: 12px; text-align: center; }
 .secure { display: flex; justify-content: center; gap: 16px; margin-top: 10px; font-size: 12px; color: var(--muted); }

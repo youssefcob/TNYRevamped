@@ -208,6 +208,7 @@ class ApplicationsService
                 'preferred_setting' => 'nullable|string|max:255',
                 'employment_type' => 'nullable|string|max:255',
                 'start_date' => 'nullable|date',
+                'visa_type' => 'nullable|string|max:255',
             ]);
 
             $position = Position::where('title', $request->position)->first();
@@ -237,6 +238,7 @@ class ApplicationsService
                 'preferred_setting' => $request->preferred_setting,
                 'employment_type' => $request->employment_type,
                 'start_date' => $request->start_date,
+                'visa_type' => $request->visa_type,
             ]);
             $application->position = $position->title;
             $application->address = $position->address;
@@ -262,6 +264,7 @@ class ApplicationsService
                 $application->start_date,
                 $application->message,
                 $application->resume,
+                $application->visa_type, // added last so the earlier columns keep their place
             ]);
 
             return [

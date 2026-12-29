@@ -25,6 +25,7 @@ class PositionApplication extends Model
         'preferred_setting',
         'employment_type',
         'start_date',
+        'visa_type',
         'status',
     ];
 

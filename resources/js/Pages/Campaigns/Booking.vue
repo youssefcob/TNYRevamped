@@ -166,6 +166,19 @@ const PHONE_HREF = 'tel:+13474414283';
             </div>
         </section>
 
+        <!-- VISA -->
+        <section class="visa">
+            <div class="wrap">
+                <div class="visa-card">
+                    <div class="eyebrow">Visa support</div>
+                    <h2 class="sec-h">Do we offer H-1B sponsorship or transfer in New York? We've got you!</h2>
+                    <p>Yes, TNY Staffing offers H-1B sponsorship opportunities for eligible F-1 visa holders, as well as H-1B transfers for qualified professionals.</p>
+                    <p>Looking for opportunities anywhere in New York? Let's talk! Apply today and let us walk you through your options.</p>
+                    <a class="btn btn-primary" href="#apply">Send us your resume and let's get started</a>
+                </div>
+            </div>
+        </section>
+
         <!-- FAQ -->
         <section>
             <div class="wrap">
@@ -310,6 +323,11 @@ section { padding: 72px 0; }
 .faq details[open] summary::after { content: "–"; }
 .faq details p { color: var(--muted); margin-top: 10px; font-size: 15.5px; }
 
+.visa { padding-top: 0; padding-bottom: 0; margin-top: 72px; }
+.visa-card { max-width: 860px; margin: 0 auto; text-align: center; background: var(--cream); border: 1px solid var(--line); border-radius: var(--r); padding: 44px 36px; }
+.visa-card .sec-h { margin-bottom: 16px; }
+.visa-card p { color: var(--muted); font-size: 16.5px; max-width: 680px; margin: 0 auto 12px; }
+.visa-card .btn { margin-top: 14px; }
 .final { background: var(--hero); color: #fff; text-align: center; padding: 64px 0; }
 .final h2 { font-size: clamp(26px, 3.6vw, 40px); margin-bottom: 10px; }
 .final p { opacity: .9; font-size: 17px; margin-bottom: 26px; }
@@ -334,6 +352,7 @@ footer a:hover { color: #fff; }
 }
 @media (max-width: 640px) {
     .wrap { padding: 0 16px; }
+    .visa-card { padding: 32px 20px; }
     .hero { padding: 32px 0 48px; }
     .hero .lead { display: none; }
     .hero h1 { margin: 14px 0 4px; }
